@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام PARC المطور - الإغاثة الزراعية</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="container">
+        <div class="logo-header" onclick="adminAccess()" style="cursor: pointer;">
+            <img src="parc-logo.png" alt="PARC Logo">
+        </div>
+        
+        <header>
+            <h1>جمعية التنمية الزراعية (الإغاثة الزراعية) PARC</h1>
+            <p>Transportation Movement Sheet</p>
+        </header>
+
+        <form id="movementForm">
+            <div class="input-group">
+                <label>اسم السائق</label>
+                <select id="driverName" required></select>
+            </div>
+
+            <div class="input-group">
+                <label>المشروع</label>
+                <input type="text" id="project" placeholder="اسم المشروع المستفيد" required>
+            </div>
+
+            <div class="input-group">
+                <label>مسار الرحلة (من - إلى)</label>
+                <input type="text" id="route" placeholder="مثال: غزة - الوسطى" required>
+            </div>
+
+            <div class="input-group">
+                <label>أسماء الموظفين (الركاب)</label>
+                <input type="text" id="employees" placeholder="اكتب الأسماء هنا..." required>
+            </div>
+
+            <div style="display: flex; gap: 10px;">
+                <div class="input-group" style="flex: 1;">
+                    <label>وقت التحرك</label>
+                    <input type="time" id="departureTime" required>
+                </div>
+                <div class="input-group" style="flex: 1;">
+                    <label>وقت العودة</label>
+                    <input type="time" id="returnTime" required>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 10px;">
+                <div class="input-group" style="flex: 1;">
+                    <label>عداد البدء</label>
+                    <input type="number" id="odometerStart" required>
+                </div>
+                <div class="input-group" style="flex: 1;">
+                    <label>عداد النهاية</label>
+                    <input type="number" id="odometerEnd" required>
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label>الوقود المستلم (لتر)</label>
+                <input type="number" id="fuelReceived" value="0">
+            </div>
+
+            <div class="input-group">
+                <label>تحميل المرفقات (صورة العداد)</label>
+                <input type="file" id="tripPhoto" accept="image/*">
+            </div>
+
+            <button type="submit" class="btn-submit">حفظ وإرسال التقرير سحابياً</button>
+            
+            <div class="developer-signature">
+                eng:israa_mohammed_zoqma &copy; 2026
+            </div>
+        </form>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+    <script>
+        // 1. إعدادات Firebase الخاصة بمشروعك
+        const firebaseConfig = {
+            apiKey: "AIzaSyBAMxzTLfSwucj7Vkow3VEkYFqVXJJxuNg",
+            authDomain: "parc-israa.firebaseapp.com",
+            projectId: "parc-israa",
+            storageBucket: "parc-israa.firebasestorage.app",
+            messagingSenderId: "774298436868",
+            appId: "1:774298436868:web:6f70381a985d7e7d7efc51",
+            measurementId: "G-VT26762VQE"
+        };
+
+        // 2. تشغيل Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        // 3. تفعيل ميزة العمل بدون إنترنت (Offline Support)
+        db.enablePersistence().catch((err) => {
+            console.log("Offline support status:", err.code);
+        });
+
+        // دالة حساب المدة الزمنية
+        function calculateDuration(start, end) {
+            let startTime = new Date(`2026-01-01 ${start}`);
+            let endTime = new Date(`2026-01-01 ${end}`);
+            if (endTime < startTime) endTime.setDate(endTime.getDate() + 1);
+            let diffMs = endTime - startTime;
+            let diffHrs = Math.floor(diffMs / 3600000);
+            let diffMins = Math.round((diffMs % 3600000) / 60000);
+            return `${diffHrs} س و ${diffMins} د`;
+        }
+
+        // دالة الدخول لصفحة الإدارة
+        let clickCount = 0;
+        function adminAccess() {
+            clickCount++;
+            if (clickCount === 5) {
+                const pass = prompt("كلمة مرور الإدارة:");
+                if (pass === "2222") { 
+                    window.location.href = "admin.html";
+                } else {
+                    clickCount = 0;
+                    alert("عذراً، كلمة المرور خاطئة.");
+                }
+            }
+            setTimeout(() => { clickCount = 0; }, 3000);
+        }
+
+        // 4. معالجة إرسال النموذج للسحابة
+        document.getElementById('movementForm').onsubmit = async function (e) {
+            e.preventDefault();
+
+            const startKm = parseFloat(document.getElementById('odometerStart').value);
+            const endKm = parseFloat(document.getElementById('odometerEnd').value);
+            const distance = (endKm - startKm).toFixed(1);
+
+            // تجهيز كائن البيانات
+            const tripData = {
+                driverName: document.getElementById('driverName').value,
+                project: document.getElementById('project').value,
+                route: document.getElementById('route').value,
+                employees: document.getElementById('employees').value,
+                departure: document.getElementById('departureTime').value,
+                return: document.getElementById('returnTime').value,
+                duration: calculateDuration(document.getElementById('departureTime').value, document.getElementById('returnTime').value),
+                startKm: startKm,
+                endKm: endKm,
+                distance: distance,
+                fuelCons: (distance / 8.5).toFixed(1),
+                fuelRec: document.getElementById('fuelReceived').value || 0,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp() // توقيت السيرفر
+            };
+
+            try {
+                // إضافة البيانات لمجموعة trips
+                await db.collection("trips").add(tripData);
+                alert("تم إرسال التقرير بنجاح! سيتم رفعه للسحابة فور توفر الإنترنت.");
+                document.getElementById('movementForm').reset();
+            } catch (error) {
+                console.error("Error adding document: ", error);
+                alert("حدث خطأ أثناء الحفظ، يرجى المحاولة لاحقاً.");
+            }
+        };
+
+        // تحميل قائمة السائقين عند فتح الصفحة
+        window.onload = function () {
+            const drivers = ["عبدالرحمن حمدان", "محمد النجار", "ياسر سكر", "أيمن معروف", "هلال ابو عمرة","محمد حمدان ابو السعيد","محمد حجازي","يحيى ابو تيلخ"];
+            document.getElementById('driverName').innerHTML = '<option value="">اختر السائق</option>' +
+                drivers.map(d => `<option value="${d}">${d}</option>`).join('');
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة الإدارة - سجل PARC السحابي</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+    <style>
+        .admin-container { width: 95%; max-width: 1100px; margin: 20px auto; background: #fff; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); overflow: hidden; }
+        .table-wrapper { padding: 20px; overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th { background-color: #2e7d32; color: white; padding: 12px; font-size: 0.9rem; }
+        td { padding: 12px; border-bottom: 1px solid #eee; text-align: center; font-size: 0.85rem; }
+        .btn-edit { background: #f39c12; color: white; border: none; padding: 5px 10px; border-radius: 5px; cursor: pointer; margin-left: 5px; }
+        .btn-delete { background: #e74c3c; color: white; border: none; padding: 5px 10px; border-radius: 5px; cursor: pointer; }
+        .img-thumbnail { width: 50px; height: 40px; object-fit: cover; border-radius: 5px; cursor: pointer; }
+        .status-badge { padding: 4px 8px; border-radius: 12px; background: #e8f5e9; color: #2e7d32; font-weight: bold; }
+        .nav-bar { display: flex; justify-content: space-around; background: #f8f9fa; padding: 10px; border-bottom: 1px solid #eee; }
+        .nav-bar a { text-decoration: none; color: #2e7d32; font-weight: bold; }
+        .developer-signature { text-align: center; padding: 20px 0; font-size: 0.85rem; color: #2e7d32; font-weight: bold; opacity: 0.8; border-top: 1px solid #eee; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="admin-container">
+        <div class="logo-header">
+            <img src="parc-logo.png" alt="PARC Logo"> 
+        </div>
+
+        <nav class="nav-bar">
+            <a href="index.html">➕ إضافة رحلة</a>
+            <a href="reports.html">📊 التقارير</a>
+            <a href="drivers.html">👥 السائقين</a>
+        </nav>
+
+        <header style="padding: 20px; text-align: center;">
+            <h1>سجل تحركات السائقين (سحابي)</h1>
+        </header>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>السائق</th>
+                        <th>المشروع</th>
+                        <th>المسار</th>
+                        <th>المسافة</th>
+                        <th>الاستهلاك</th>
+                        <th>الوقود</th>
+                        <th>الصورة</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody id="adminTableBody">
+                    <tr><td colspan="8">جاري تحميل البيانات...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="developer-signature">
+            eng:israa_mohammed_zoqma &copy; 2026
+        </div>
+    </div>
+
+    <script>
+        // 1. إعدادات Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyBAMxzTLfSwucj7Vkow3VEkYFqVXJJxuNg",
+            authDomain: "parc-israa.firebaseapp.com",
+            projectId: "parc-israa",
+            storageBucket: "parc-israa.firebasestorage.app",
+            messagingSenderId: "774298436868",
+            appId: "1:774298436868:web:6f70381a985d7e7d7efc51"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        // 2. جلب البيانات وعرضها بشكل حي (Real-time)
+        function loadTrips() {
+            db.collection("trips").orderBy("createdAt", "desc").onSnapshot((snapshot) => {
+                const tableBody = document.getElementById('adminTableBody');
+                let html = "";
+
+                if (snapshot.empty) {
+                    tableBody.innerHTML = '<tr><td colspan="8">لا توجد رحلات مسجلة في السحابة.</td></tr>';
+                    return;
+                }
+
+                snapshot.forEach((doc) => {
+                    const trip = doc.data();
+                    const id = doc.id;
+                    html += `
+                        <tr>
+                            <td><span class="status-badge">${trip.driverName || '---'}</span></td>
+                            <td>${trip.project || '---'}</td>
+                            <td>${trip.route || '---'}</td>
+                            <td>${trip.distance || 0} كم</td>
+                            <td>${trip.fuelCons || 0} لتر</td>
+                            <td>${trip.fuelRec || 0} لتر</td>
+                            <td>
+                                ${trip.photo ? `<img src="${trip.photo}" class="img-thumbnail" onclick="showFullImage('${trip.photo}')">` : 'لا يوجد'}
+                            </td>
+                            <td>
+                                <button class="btn-edit" onclick="editTrip('${id}', '${trip.route}', ${trip.distance})">تعديل</button>
+                                <button class="btn-delete" onclick="deleteTrip('${id}')">حذف</button>
+                            </td>
+                        </tr>
+                    `;
+                });
+                tableBody.innerHTML = html;
+            });
+        }
+
+        // 3. دالة الحذف من Firebase
+        async function deleteTrip(id) {
+            if (confirm("هل أنت متأكد من حذف هذه الرحلة من السحابة نهائياً؟")) {
+                try {
+                    await db.collection("trips").doc(id).delete();
+                    alert("تم الحذف بنجاح");
+                } catch (error) {
+                    alert("خطأ في الحذف: " + error.message);
+                }
+            }
+        }
+
+        // 4. دالة التعديل في Firebase
+        async function editTrip(id, currentRoute, currentDist) {
+            const newRoute = prompt("تعديل المسار:", currentRoute);
+            const newDistance = prompt("تعديل المسافة (كم):", currentDist);
+
+            if (newRoute !== null && newDistance !== null) {
+                try {
+                    await db.collection("trips").doc(id).update({
+                        route: newRoute,
+                        distance: parseFloat(newDistance),
+                        fuelCons: (parseFloat(newDistance) / 8.5).toFixed(1)
+                    });
+                    alert("تم تحديث البيانات سحابياً");
+                } catch (error) {
+                    alert("خطأ في التحديث: " + error.message);
+                }
+            }
+        }
+
+        function showFullImage(src) {
+            const newTab = window.open();
+            newTab.document.write(`<body style="margin:0;background:#000;display:flex;justify-content:center;align-items:center;"><img src="${src}" style="max-width:100%;max-height:100vh;"></body>`);
+        }
+
+        window.onload = loadTrips;
+    </script>
+</body>
+</html>

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إدارة السائقين - PARC</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* التنسيقات العامة للحاوية */
+        .driver-management {
+            padding: 20px;
+        }
+        .add-driver-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .driver-list {
+            list-style: none;
+            padding: 0;
+        }
+        .driver-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            background: #f9f9f9;
+            margin-bottom: 8px;
+            border-radius: 8px;
+            border-right: 4px solid #2e7d32; /* لون هوية المؤسسة الأخضر */
+        }
+        .btn-delete {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+        .btn-delete:hover { background: #c0392b; }
+
+        .nav-buttons {
+            display: flex;
+            gap: 10px;
+            padding: 0 20px;
+            margin-bottom: 10px;
+        }
+        .btn-nav {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            background: #eee;
+            border-radius: 8px;
+            text-decoration: none;
+            color: #333;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+        .btn-nav.active {
+            background: #2e7d32;
+            color: white;
+        }
+
+        /* زر الإضافة الموحد مع الستاييل الخاص بكِ */
+        .btn-submit {
+            background-color: #2e7d32;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        /* تنسيق توقيع المبرمجة إسراء في الأسفل */
+        .developer-signature {
+            text-align: center;
+            margin-top: 25px;
+            padding-top: 15px;
+            font-size: 0.85rem;
+            color: #2e7d32;
+            font-weight: bold;
+            opacity: 0.8;
+            border-top: 1px solid #eee;
+        }
+    </style>
+</head>
+<body>
+    <div class="container" style="max-width: 500px;">
+        <div class="logo-header">
+            <img src="parc-logo.png" alt="PARC Logo"> 
+        </div>
+
+        <header>
+            <h1>إدارة طاقم السائقين</h1>
+            <p>إضافة أو حذف السائقين من النظام</p>
+        </header>
+
+        <div class="nav-buttons">
+            <a href="index.html" class="btn-nav">إضافة رحلة</a>
+            <a href="admin.html" class="btn-nav">السجل</a>
+            <a href="drivers.html" class="btn-nav active">السائقين</a>
+        </div>
+
+        <div class="driver-management">
+            <div class="add-driver-box">
+                <input type="text" id="newDriverName" placeholder="اسم السائق الجديد..." style="flex: 2; padding: 10px; border: 2px solid #ddd; border-radius: 8px;">
+                <button onclick="addDriver()" class="btn-submit" style="flex: 1; margin: 0; padding: 10px;">إضافة</button>
+            </div>
+
+            <ul id="driverList" class="driver-list">
+                </ul>
+
+            <div class="developer-signature">
+              eng:israa_mohammed_zoqmat &copy; 2026
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // قائمة السائقين الافتراضية بناءً على سجلاتك
+        const defaultDrivers = [
+            "عبدالرحمن حمدان", 
+            "محمد النجار", 
+            "أيمن معروف - ابو العبد", 
+            "محمد حجازي",
+            "محمد حمدان - ابو السعيد",
+            "هلال ابو عمرة",
+            "ياسر سكر",
+            "يحيى ابو تيلخ"
+        ];
+
+        function loadDrivers() {
+            let drivers = JSON.parse(localStorage.getItem('driversList'));
+            
+            // إذا كان النظام يفتح لأول مرة، نستخدم القائمة الافتراضية
+            if (!drivers) {
+                drivers = defaultDrivers;
+                localStorage.setItem('driversList', JSON.stringify(drivers));
+            }
+
+            const listElement = document.getElementById('driverList');
+            listElement.innerHTML = drivers.map((name, index) => `
+                <li class="driver-item">
+                    <span>${name}</span>
+                    <button class="btn-delete" onclick="deleteDriver(${index})">حذف</button>
+                </li>
+            `).join('');
+        }
+
+        function addDriver() {
+            const nameInput = document.getElementById('newDriverName');
+            const name = nameInput.value.trim();
+            
+            if (name) {
+                let drivers = JSON.parse(localStorage.getItem('driversList')) || [];
+                drivers.push(name);
+                localStorage.setItem('driversList', JSON.stringify(drivers));
+                nameInput.value = '';
+                loadDrivers();
+            } else {
+                alert("يرجى كتابة اسم السائق");
+            }
+        }
+
+        function deleteDriver(index) {
+            if (confirm("هل أنت متأكد من حذف هذا السائق من النظام؟")) {
+                let drivers = JSON.parse(localStorage.getItem('driversList'));
+                drivers.splice(index, 1);
+                localStorage.setItem('driversList', JSON.stringify(drivers));
+                loadDrivers();
+            }
+        }
+
+        window.onload = loadDrivers;
+    </script>
+</body>
+</html>

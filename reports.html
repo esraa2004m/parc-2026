@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تقارير PARC المتقدمة - Firebase</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+    <style>
+        .filter-section { padding: 15px 20px; background: #fff; border-bottom: 1px solid #eee; display: flex; flex-direction: column; gap: 10px; }
+        .reports-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 15px; padding: 20px; }
+        .stat-card { background: #f9f9f9; padding: 15px; border-radius: 12px; text-align: center; border-top: 4px solid #2e7d32; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .stat-card h3 { font-size: 0.85rem; color: #7f8c8d; margin-bottom: 10px; }
+        .stat-card p { font-size: 1.4rem; font-weight: bold; color: #2e7d32; }
+        .nav-buttons { display: flex; gap: 10px; padding: 10px 20px; }
+        .btn-nav { flex: 1; padding: 10px; text-align: center; background: #eee; border-radius: 8px; text-decoration: none; color: #333; font-weight: 600; }
+        .btn-nav.active { background: #2e7d32; color: white; }
+        .btn-excel { background-color: #1d6f42; color: white; border: none; padding: 12px; border-radius: 8px; width: 100%; font-weight: bold; cursor: pointer; font-size: 1rem; }
+        .developer-signature { text-align: center; margin-top: 20px; padding: 10px 0; font-size: 0.85rem; color: #2e7d32; font-weight: bold; opacity: 0.8; }
+    </style>
+</head>
+<body>
+    <div class="container" style="max-width: 600px;">
+        <div class="logo-header">
+            <img src="parc-logo.png" alt="PARC Logo"> 
+        </div>
+
+        <header>
+            <h1>إحصائيات وتقارير النظام السحابي</h1>
+        </header>
+
+        <div class="nav-buttons">
+            <a href="index.html" class="btn-nav">إضافة</a>
+            <a href="admin.html" class="btn-nav">السجل</a>
+            <a href="reports.html" class="btn-nav active">التقارير</a>
+        </div>
+
+        <div class="filter-section">
+            <label style="font-weight: bold; font-size: 0.9rem;">عرض إحصائيات سائق محدد:</label>
+            <select id="driverFilter" onchange="applyFilter()" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ddd;">
+                <option value="all">كل السائقين</option>
+                <option value="عبدالرحمن حمدان">عبدالرحمن حمدان</option>
+                <option value="محمد النجار">محمد النجار</option>
+                <option value="أيمن معروف - ابو العبد">أيمن معروف - ابو العبد</option>
+                <option value="محمد حجازي">محمد حجازي</option>
+                <option value="يحيى ابو تيلخ">يحيى ابو تيلخ</option>
+                <option value="ياسر سكر">ياسر سكر</option>
+                <option value="محمد حمدان - ابو السعيد">محمد حمدان - ابو السعيد</option>
+                <option value="هلال ابو عمرة">هلال ابو عمرة</option>
+            </select>
+        </div>
+
+        <div class="reports-grid">
+            <div class="stat-card"><h3>إجمالي المسافة</h3><p id="totalDistance">0</p><span>كم</span></div>
+            <div class="stat-card"><h3>الوقود المستلم</h3><p id="totalFuelRec">0</p><span>لتر</span></div>
+            <div class="stat-card"><h3>الاستهلاك المتوقع</h3><p id="totalFuelCons">0</p><span>لتر</span></div>
+            <div class="stat-card"><h3>عدد الرحلات</h3><p id="totalTrips">0</p><span>رحلة</span></div>
+        </div>
+
+        <div class="charts-section" style="padding: 0 20px; margin-bottom: 20px;">
+            <button onclick="exportToExcel()" class="btn-excel">📥 تحميل ملف إكسل (XLSX)</button>
+            <div class="developer-signature">eng:israa_mohammed_zoqma &copy; 2026</div>
+        </div>
+    </div>
+
+    <script>
+        // 1. إعدادات Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyBAMxzTLfSwucj7Vkow3VEkYFqVXJJxuNg",
+            authDomain: "parc-israa.firebaseapp.com",
+            projectId: "parc-israa",
+            storageBucket: "parc-israa.firebasestorage.app",
+            messagingSenderId: "774298436868",
+            appId: "1:774298436868:web:6f70381a985d7e7d7efc51"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        let allTrips = []; // لتخزين البيانات محلياً للفلترة السريعة
+
+        // 2. جلب البيانات من Firebase
+        async function fetchTrips() {
+            try {
+                const snapshot = await db.collection("trips").get();
+                allTrips = snapshot.docs.map(doc => doc.data());
+                applyFilter(); // عرض الإحصائيات بعد التحميل
+            } catch (error) {
+                console.error("خطأ في جلب البيانات:", error);
+                alert("تعذر جلب البيانات من السحابة.");
+            }
+        }
+
+        // 3. تطبيق الفلترة وحساب الإحصائيات
+        function applyFilter() {
+            const selectedDriver = document.getElementById('driverFilter').value;
+            const filtered = selectedDriver === 'all' ? allTrips : allTrips.filter(t => t.driverName === selectedDriver);
+            
+            let totalDist = 0, totalFuelR = 0, totalFuelC = 0;
+            
+            filtered.forEach(trip => {
+                totalDist += parseFloat(trip.distance || 0);
+                totalFuelR += parseFloat(trip.fuelRec || 0);
+                totalFuelC += parseFloat(trip.fuelCons || 0);
+            });
+
+            document.getElementById('totalDistance').innerText = totalDist.toFixed(1);
+            document.getElementById('totalFuelRec').innerText = totalFuelR.toFixed(1);
+            document.getElementById('totalFuelCons').innerText = totalFuelC.toFixed(1);
+            document.getElementById('totalTrips').innerText = filtered.length;
+            
+            window.currentFilteredData = filtered; // حفظ البيانات المفلترة للتصدير
+        }
+
+        // 4. التصدير للإكسل
+        function exportToExcel() {
+            const dataToExport = window.currentFilteredData || [];
+            if(dataToExport.length === 0) return alert("لا توجد بيانات لتصديرها");
+
+            const excelData = dataToExport.map(trip => ({
+                "السائق": trip.driverName,
+                "المشروع": trip.project,
+                "الموظفين": trip.employees,
+                "المسار": trip.route,
+                "المسافة (كم)": trip.distance,
+                "الوقود المستلم": trip.fuelRec,
+                "الاستهلاك التقديري": trip.fuelCons,
+                "وقت التحرك": trip.departure,
+                "وقت العودة": trip.return
+            }));
+
+            const worksheet = XLSX.utils.json_to_sheet(excelData);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "تقرير PARC");
+            worksheet['!dir'] = "rtl";
+            XLSX.writeFile(workbook, "تقرير_حركة_PARC_السحابي.xlsx");
+        }
+
+        window.onload = fetchTrips;
+    </script>
+</body>
+</html>
